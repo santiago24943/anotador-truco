@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Anotador de Truco Argentino</title>
+
+    <!-- Etiquetas Meta para iOS (PWA / Agregar a pantalla de inicio) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Truco">
+    <meta name="theme-color" content="#081a14">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter & Playfair Display para toques clásicos -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        felt: {
+                            950: '#040e0b',
+                            900: '#081a14',
+                            800: '#0e2920',
+                            700: '#153b2e',
+                        },
+                        gold: {
+                            300: '#f3d58d',
+                            400: '#e5bc5b',
+                            500: '#d4a33a',
+                            600: '#b38222',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Textura sutil de paño de juego y optimizaciones para iOS */
+        body {
+            background-color: #081a14;
+            background-image: radial-gradient(circle at 50% 0%, #13362a 0%, #081a14 60%, #040e0b 100%);
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+            overscroll-behavior-y: none;
+            user-select: none;
+        }
+
+        /* Safe area para iPhone con notch / Dynamic Island */
+        .pb-safe {
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+        .pt-safe {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+        }
+
+        /* Efecto de vidrio esmerilado estilo iOS */
+        .ios-glass {
+            background: rgba(8, 26, 20, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-top: 1px solid rgba(212, 163, 58, 0.2);
+        }
+
+        .card-panel {
+            background: linear-gradient(145deg, rgba(21, 59, 46, 0.55) 0%, rgba(8, 26, 20, 0.85) 100%);
+            border: 1px solid rgba(212, 163, 58, 0.18);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Animación sutil para los fósforos */
+        .match-stick {
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+
+        /* Ocultar scrollbar manteniendo scroll fluido */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- ======================== ENCABEZADO ======================== -->
+    <header class="pt-safe px-4 pb-3 border-b border-gold-500/15 bg-felt-950/60 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-lg mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center shadow-lg shadow-gold-500/20">
+                    <i data-lucide="spade" class="w-4 h-4 text-felt-950 fill-felt-950"></i>
+                </div>
+                <div>
+                    <h1 class="font-serif text-lg font-bold tracking-wide text-gold-300 leading-none">Truco Argentino</h1>
+                    <p id="header-subtitle" class="text-[11px] text-emerald-200/70 tracking-wider uppercase mt-0.5">Anotador Oficial</p>
+                </div>
+            </div>
+
+            <!-- Contador de historial de la sesión -->
+            <div class="flex items-center gap-2 bg-felt-900/90 border border-gold-500/20 rounded-full px-3 py-1">
+                <span class="text-[11px] font-semibold text-gold-400" id="session-wins">0 - 0</span>
+                <span class="text-[10px] text-emerald-300/60 uppercase">Victorias</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ======================== CONTENIDO PRINCIPAL ======================== -->
+    <main class="flex-1 overflow-y-auto no-scrollbar pb-24 px-3 pt-3">
+        <div class="max-w-lg mx-auto">
+
+            <!-- ==================== PESTAÑA 1: ANOTADOR ==================== -->
+            <section id="tab-anotador" class="space-y-3">
+                <!-- Controles superiores: Modalidad y Reinicio -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="inline-flex bg-felt-950/80 p-1 rounded-xl border border-gold-500/20">
+                        <button id="mode-15" onclick="setGameMode(15)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">
+                            A 15 pts
+                        </button>
+                        <button id="mode-30" onclick="setGameMode(30)" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">
+                            A 30 pts
+                        </button>
+                    </div>
+
+                    <button onclick="openResetModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-950/40 border border-red-500/25 text-red-300 text-xs font-medium active:bg-red-900/50 transition-all">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        Reiniciar
+                    </button>
+                </div>
+
+                <!-- Tablero de dos columnas (Nosotros / Ellos) -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <!-- EQUIPO 1: NOSOTROS -->
+                    <div class="card-panel rounded-2xl p-3 flex flex-col justify-between min-h-[410px]">
+                        <div>
+                            <!-- Nombre editable -->
+                            <button onclick="editTeamName(0)" class="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg hover:bg-white/5 transition-colors group">
+                                <span id="team0-name" class="font-serif text-lg font-bold text-gold-300 truncate">Nosotros</span>
+                                <i data-lucide="pencil" class="w-3 h-3 text-gold-500/50 group-hover:text-gold-400 shrink-0"></i>
+                            </button>
+
+                            <!-- Puntaje numérico y estado (Malas/Buenas) -->
+                            <div class="text-center mt-1 mb-2">
+                                <div id="team0-score" class="text-5xl font-extrabold tracking-tight text-white leading-none">0</div>
+                                <span id="team0-badge" class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-900/50 text-amber-300 border border-amber-500/30">
+                                    Malas
+                                </span>
+                            </div>
+
+                            <!-- Línea divisoria dorada -->
+                            <div class="h-px bg-gradient-to-r from-transparent via-gold-500/30 to-transparent my-2"></div>
+
+                            <!-- Contenedor de Fósforos SVG -->
+                            <div id="team0-matches" class="flex flex-col items-center gap-2 py-1 min-h-[168px]">
+                                <!-- Se renderiza con JS -->
+                            </div>
+                        </div>
+
+                        <!-- Botones de control cómodos para el pulgar -->
+                        <div class="space-y-2 mt-3">
+                            <button onclick="changeScore(0, 1)" class="w-full py-3.5 rounded-xl bg-gradient-to-b from-gold-400 to-gold-600 text-felt-950 font-extrabold text-xl shadow-lg shadow-gold-600/20 active:brightness-90 transition-all">
+                                +1
+                            </button>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button onclick="changeScore(0, -1)" class="py-2.5 rounded-xl bg-felt-950/80 border border-white/10 text-emerald-100 font-bold text-sm active:bg-white/10">
+                                    -1
+                                </button>
+                                <button onclick="changeScore(0, 2)" class="py-2.5 rounded-xl bg-emerald-900/40 border border-gold-500/20 text-gold-300 font-bold text-sm active:bg-emerald-800/50">
+                                    +2
+                                </button>
+                                <button onclick="changeScore(0, 3)" class="py-2.5 rounded-xl bg-emerald-900/40 border border-gold-500/20 text-gold-300 font-bold text-sm active:bg-emerald-800/50">
+                                    +3
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- EQUIPO 2: ELLOS -->
+                    <div class="card-panel rounded-2xl p-3 flex flex-col justify-between min-h-[410px]">
+                        <div>
+                            <!-- Nombre editable -->
+                            <button onclick="editTeamName(1)" class="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg hover:bg-white/5 transition-colors group">
+                                <span id="team1-name" class="font-serif text-lg font-bold text-gold-300 truncate">Ellos</span>
+                                <i data-lucide="pencil" class="w-3 h-3 text-gold-500/50 group-hover:text-gold-400 shrink-0"></i>
+                            </button>
+
+                            <!-- Puntaje numérico y estado (Malas/Buenas) -->
+                            <div class="text-center mt-1 mb-2">
+                                <div id="team1-score" class="text-5xl font-extrabold tracking-tight text-white leading-none">0</div>
+                                <span id="team1-badge" class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-900/50 text-amber-300 border border-amber-500/30">
+                                    Malas
+                                </span>
+                            </div>
+
+                            <!-- Línea divisoria dorada -->
+                            <div class="h-px bg-gradient-to-r from-transparent via-gold-500/30 to-transparent my-2"></div>
+
+                            <!-- Contenedor de Fósforos SVG -->
+                            <div id="team1-matches" class="flex flex-col items-center gap-2 py-1 min-h-[168px]">
+                                <!-- Se renderiza con JS -->
+                            </div>
+                        </div>
+
+                        <!-- Botones de control cómodos para el pulgar -->
+                        <div class="space-y-2 mt-3">
+                            <button onclick="changeScore(1, 1)" class="w-full py-3.5 rounded-xl bg-gradient-to-b from-gold-400 to-gold-600 text-felt-950 font-extrabold text-xl shadow-lg shadow-gold-600/20 active:brightness-90 transition-all">
+                                +1
+                            </button>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button onclick="changeScore(1, -1)" class="py-2.5 rounded-xl bg-felt-950/80 border border-white/10 text-emerald-100 font-bold text-sm active:bg-white/10">
+                                    -1
+                                </button>
+                                <button onclick="changeScore(1, 2)" class="py-2.5 rounded-xl bg-emerald-900/40 border border-gold-500/20 text-gold-300 font-bold text-sm active:bg-emerald-800/50">
+                                    +2
+                                </button>
+                                <button onclick="changeScore(1, 3)" class="py-2.5 rounded-xl bg-emerald-900/40 border border-gold-500/20 text-gold-300 font-bold text-sm active:bg-emerald-800/50">
+                                    +3
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== PESTAÑA 2: JERARQUÍA DE CARTAS ==================== -->
+            <section id="tab-jerarquia" class="hidden space-y-3">
+                <div class="card-panel rounded-2xl p-4">
+                    <h2 class="font-serif text-xl font-bold text-gold-300">Jerarquía de Cartas</h2>
+                    <p class="text-xs text-emerald-200/75 mt-1">Ordenadas de mayor a menor valor en el Truco Argentino (se juega sin 8 ni 9).</p>
+                </div>
+
+                <div id="hierarchy-list" class="space-y-2">
+                    <!-- Se llena dinámicamente con JS -->
+                </div>
+            </section>
+
+            <!-- ==================== PESTAÑA 3: CANTOS Y REGLAS ==================== -->
+            <section id="tab-reglas" class="hidden space-y-3">
+                <!-- Sub-pestañas internas -->
+                <div class="grid grid-cols-2 gap-1.5 bg-felt-950/80 p-1 rounded-xl border border-gold-500/20">
+                    <button id="subtab-cantos" onclick="switchRulesSubtab('cantos')" class="py-2 rounded-lg text-xs font-semibold transition-all bg-gold-500 text-felt-950">
+                        Cantos y Puntos
+                    </button>
+                    <button id="subtab-dinamica" onclick="switchRulesSubtab('dinamica')" class="py-2 rounded-lg text-xs font-semibold transition-all text-emerald-200/80">
+                        Cómo se Juega
+                    </button>
+                </div>
+
+                <!-- Contenido: Cantos y Puntos -->
+                <div id="rules-cantos" class="space-y-2.5">
+                    <!-- Envido -->
+                    <div class="card-panel rounded-2xl p-4 space-y-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-gold-400"></span>
+                            <h3 class="font-serif text-lg font-bold text-gold-300">El Envido</h3>
+                        </div>
+                        <p class="text-xs text-emerald-100/85 leading-relaxed">
+                            Se canta solo en la <strong>primera mano</strong>. Gana quien tenga mayor puntaje sumando dos cartas del <strong>mismo palo + 20</strong>. Las figuras (10, 11, 12) valen 0. Si no hay dos del mismo palo, vale la carta más alta.
+                        </p>
+                        <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+                            <div class="bg-felt-950/60 p-2.5 rounded-xl border border-white/5">
+                                <div class="font-bold text-gold-300">Envido</div>
+                                <div class="text-emerald-200/80">2 pts (1 no querido)</div>
+                            </div>
+                            <div class="bg-felt-950/60 p-2.5 rounded-xl border border-white/5">
+                                <div class="font-bold text-gold-300">Real Envido</div>
+                                <div class="text-emerald-200/80">3 pts (1 no querido)</div>
+                            </div>
+                            <div class="col-span-2 bg-felt-950/60 p-2.5 rounded-xl border border-gold-500/20">
+                                <div class="font-bold text-gold-300">Falta Envido</div>
+                                <div class="text-emerald-200/80 mt-0.5 leading-relaxed">
+                                    • En <strong>Malas</strong> (ambos &lt;15): Gana el partido completo.<br>
+                                    • En <strong>Buenas</strong> (al menos uno ≥15): Vale los puntos que le faltan al <strong>puntero</strong> para llegar a 30.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Truco -->
+                    <div class="card-panel rounded-2xl p-4 space-y-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-gold-400"></span>
+                            <h3 class="font-serif text-lg font-bold text-gold-300">Truco y Subidas</h3>
+                        </div>
+                        <p class="text-xs text-emerald-100/85 leading-relaxed">
+                            Disputa el valor de la mano completa. Se puede cantar en cualquier momento.
+                        </p>
+                        <div class="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+                            <div class="bg-felt-950/60 p-2.5 rounded-xl border border-white/5">
+                                <div class="font-bold text-gold-300">Truco</div>
+                                <div class="text-white font-extrabold text-base">2 pts</div>
+                                <div class="text-[10px] text-emerald-300/60">No quiero: 1</div>
+                            </div>
+                            <div class="bg-felt-950/60 p-2.5 rounded-xl border border-white/5">
+                                <div class="font-bold text-gold-300">Retruco</div>
+                                <div class="text-white font-extrabold text-base">3 pts</div>
+                                <div class="text-[10px] text-emerald-300/60">No quiero: 2</div>
+                            </div>
+                            <div class="bg-felt-950/60 p-2.5 rounded-xl border border-gold-500/20">
+                                <div class="font-bold text-gold-300">Vale 4</div>
+                                <div class="text-white font-extrabold text-base">4 pts</div>
+                                <div class="text-[10px] text-emerald-300/60">No quiero: 3</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Flor -->
+                    <div class="card-panel rounded-2xl p-4 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                <h3 class="font-serif text-lg font-bold text-gold-300">La Flor (Opcional)</h3>
+                            </div>
+                            <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-500/30">3 pts</span>
+                        </div>
+                        <p class="text-xs text-emerald-100/85 leading-relaxed">
+                            Si se acuerda jugar con Flor, ocurre cuando un jugador recibe <strong>3 cartas del mismo palo</strong>. Anula el Envido y suma 3 puntos automáticamente (o más con Contraflor).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Contenido: Cómo se Juega -->
+                <div id="rules-dinamica" class="hidden space-y-2.5">
+                    <div class="card-panel rounded-2xl p-4 space-y-2.5">
+                        <h3 class="font-serif text-lg font-bold text-gold-300">Dinámica de las 3 Manos</h3>
+                        <p class="text-xs text-emerald-100/85 leading-relaxed">
+                            Se reparten <strong>3 cartas</strong> a cada jugador. Gana la ronda el equipo que gane <strong>2 de las 3 manos</strong>. El jugador que está a la derecha de quien reparte es el <strong>"Mano"</strong> y tiene ventaja en caso de empate.
+                        </p>
+                    </div>
+
+                    <div class="card-panel rounded-2xl p-4 space-y-3">
+                        <h3 class="font-serif text-base font-bold text-gold-300">¿Qué pasa en las "Pardas" (empates)?</h3>
+                        <ul class="space-y-2.5 text-xs text-emerald-100/90 leading-relaxed">
+                            <li class="flex gap-2.5 items-start bg-felt-950/50 p-2.5 rounded-xl">
+                                <span class="font-bold text-gold-400 shrink-0">1ª</span>
+                                <span><strong>Parda la primera:</strong> Se define en la segunda mano. Quien gane la segunda, gana la ronda completa.</span>
+                            </li>
+                            <li class="flex gap-2.5 items-start bg-felt-950/50 p-2.5 rounded-xl">
+                                <span class="font-bold text-gold-400 shrink-0">2ª</span>
+                                <span><strong>Parda la segunda:</strong> Gana el equipo que ganó la primera mano.</span>
+                            </li>
+                            <li class="flex gap-2.5 items-start bg-felt-950/50 p-2.5 rounded-xl">
+                                <span class="font-bold text-gold-400 shrink-0">3ª</span>
+                                <span><strong>Parda la tercera:</strong> Gana el equipo que ganó la primera mano.</span>
+                            </li>
+                            <li class="flex gap-2.5 items-start bg-felt-950/50 p-2.5 rounded-xl border border-gold-500/20">
+                                <span class="font-bold text-gold-400 shrink-0">3x</span>
+                                <span><strong>Pardas las tres manos:</strong> Gana el jugador que es <strong>"Mano"</strong> (el primero en jugar en esa ronda).</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ======================== BARRA INFERIOR ESTILO iOS ======================== -->
+    <nav class="ios-glass fixed bottom-0 left-0 right-0 z-40 pb-safe pt-2 px-4">
+        <div class="max-w-lg mx-auto grid grid-cols-3 gap-2">
+            <button onclick="switchTab('anotador')" id="nav-anotador" class="flex flex-col items-center gap-1 py-1 text-gold-400 transition-colors">
+                <i data-lucide="tally-5" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Anotador</span>
+            </button>
+            <button onclick="switchTab('jerarquia')" id="nav-jerarquia" class="flex flex-col items-center gap-1 py-1 text-emerald-200/50 transition-colors">
+                <i data-lucide="layers" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Jerarquía</span>
+            </button>
+            <button onclick="switchTab('reglas')" id="nav-reglas" class="flex flex-col items-center gap-1 py-1 text-emerald-200/50 transition-colors">
+                <i data-lucide="book-open" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Reglas y Cantos</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ======================== MODAL: GANADOR ======================== -->
+    <div id="winner-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="card-panel rounded-3xl p-6 max-w-xs w-full text-center space-y-4 border-2 border-gold-500/40">
+            <div class="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-gold-300 to-gold-600 flex items-center justify-center shadow-xl shadow-gold-500/30">
+                <i data-lucide="trophy" class="w-8 h-8 text-felt-950"></i>
+            </div>
+            <div>
+                <p class="text-xs uppercase tracking-widest text-gold-400 font-bold">¡Tenemos Ganador!</p>
+                <h2 id="winner-name" class="font-serif text-3xl font-bold text-white mt-1">Nosotros</h2>
+                <p id="winner-score-summary" class="text-sm text-emerald-200/80 mt-1">30 - 24</p>
+            </div>
+            <button onclick="startNewMatch()" class="w-full py-3.5 rounded-xl bg-gradient-to-b from-gold-400 to-gold-600 text-felt-950 font-extrabold text-sm shadow-lg">
+                Nueva Partida
+            </button>
+        </div>
+    </div>
+
+    <!-- ======================== MODAL: REINICIAR ======================== -->
+    <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="card-panel rounded-3xl p-5 max-w-xs w-full text-center space-y-4">
+            <h3 class="font-serif text-xl font-bold text-gold-300">¿Reiniciar partida?</h3>
+            <p class="text-xs text-emerald-100/80">Los puntos actuales volverán a 0. El historial de victorias de la sesión se mantendrá.</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeResetModal()" class="py-2.5 rounded-xl bg-felt-950 border border-white/10 text-emerald-100 text-sm font-semibold">
+                    Cancelar
+                </button>
+                <button onclick="confirmResetMatch()" class="py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold">
+                    Reiniciar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================== MODAL: EDITAR NOMBRE ======================== -->
+    <div id="name-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="card-panel rounded-3xl p-5 max-w-xs w-full space-y-4">
+            <h3 class="font-serif text-lg font-bold text-gold-300 text-center">Nombre del equipo</h3>
+            <input id="team-name-input" type="text" maxlength="12" class="w-full px-3.5 py-2.5 rounded-xl bg-felt-950 border border-gold-500/30 text-white text-center font-semibold focus:outline-none focus:border-gold-400">
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeNameModal()" class="py-2.5 rounded-xl bg-felt-950 border border-white/10 text-emerald-100 text-sm font-semibold">
+                    Cancelar
+                </button>
+                <button onclick="saveTeamName()" class="py-2.5 rounded-xl bg-gold-500 text-felt-950 text-sm font-bold">
+                    Guardar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================== LÓGICA DE LA APLICACIÓN ======================== -->
+    <script>
+        const STORAGE_KEY = 'truco_argentino_state_v1';
+
+        let state = {
+            mode: 30,
+            names: ['Nosotros', 'Ellos'],
+            scores: [0, 0],
+            wins: [0, 0],
+        };
+
+        let editingTeamIndex = null;
+
+        // Cargar estado desde localStorage
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    state = { ...state, ...parsed };
+                }
+            } catch (e) {
+                console.warn('No se pudo cargar localStorage:', e);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn('No se pudo guardar localStorage:', e);
+            }
+        }
+
+        // Generar SVG de un grupo de hasta 5 fósforos formando el clásico cuadrado con diagonal
+        function createMatchGroupSVG(count) {
+            const stickColor = '#f3d58d';
+            const headColor = '#dc2626';
+            const svgLines = [];
+
+            // 1: Izquierda (vertical)
+            if (count >= 1) {
+                svgLines.push(`<line x1="10" y1="36" x2="10" y2="10" stroke="${stickColor}" stroke-width="3.2" stroke-linecap="round"/>`);
+                svgLines.push(`<circle cx="10" cy="9" r="2.6" fill="${headColor}"/>`);
+            }
+            // 2: Arriba (horizontal)
+            if (count >= 2) {
+                svgLines.push(`<line x1="10" y1="10" x2="36" y2="10" stroke="${stickColor}" stroke-width="3.2" stroke-linecap="round"/>`);
+                svgLines.push(`<circle cx="37" cy="10" r="2.6" fill="${headColor}"/>`);
+            }
+            // 3: Derecha (vertical)
+            if (count >= 3) {
+                svgLines.push(`<line x1="36" y1="10" x2="36" y2="36" stroke="${stickColor}" stroke-width="3.2" stroke-linecap="round"/>`);
+                svgLines.push(`<circle cx="36" cy="37" r="2.6" fill="${headColor}"/>`);
+            }
+            // 4: Abajo (horizontal)
+            if (count >= 4) {
+                svgLines.push(`<line x1="36" y1="36" x2="10" y2="36" stroke="${stickColor}" stroke-width="3.2" stroke-linecap="round"/>`);
+                svgLines.push(`<circle cx="9" cy="36" r="2.6" fill="${headColor}"/>`);
+            }
+            // 5: Diagonal
+            if (count >= 5) {
+                svgLines.push(`<line x1="11" y1="35" x2="35" y2="11" stroke="${stickColor}" stroke-width="3.2" stroke-linecap="round"/>`);
+                svgLines.push(`<circle cx="35.5" cy="10.5" r="2.6" fill="${headColor}"/>`);
+            }
+
+            return `
+                <svg width="46" height="46" viewBox="0 0 46 46" class="drop-shadow-md">
+                    ${svgLines.join('')}
+                </svg>
+            `;
+        }
+
+        // Renderizar los fósforos de un equipo (en bloques de 15 Malas / 15 Buenas)
+        function renderMatches(teamIdx) {
+            const container = document.getElementById(`team${teamIdx}-matches`);
+            const score = state.scores[teamIdx];
+            if (score === 0) {
+                container.innerHTML = `<div class="text-xs text-emerald-200/30 italic py-10">Sin puntos</div>`;
+                return;
+            }
+
+            let html = '';
+
+            // Mostrar en dos bloques cuando es a 30 y ya pasaron de 15
+            if (state.mode === 30 && score > 15) {
+                // Malas (15 completas)
+                html += `<div class="flex flex-wrap justify-center gap-0.5 opacity-60">`;
+                for (let i = 0; i < 3; i++) {
+                    html += createMatchGroupSVG(5);
+                }
+                html += `</div>`;
+                // Separador visual entre Malas y Buenas
+                html += `<div class="w-3/4 h-px bg-gold-400/50 my-0.5"></div>`;
+                // Buenas (score - 15)
+                let buenas = score - 15;
+                html += `<div class="flex flex-wrap justify-center gap-0.5">`;
+                while (buenas > 0) {
+                    const group = Math.min(5, buenas);
+                    html += createMatchGroupSVG(group);
+                    buenas -= group;
+                }
+                html += `</div>`;
+            } else {
+                let remaining = score;
+                html += `<div class="flex flex-wrap justify-center gap-0.5">`;
+                while (remaining > 0) {
+                    const group = Math.min(5, remaining);
+                    html += createMatchGroupSVG(group);
+                    remaining -= group;
+                }
+                html += `</div>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Actualizar toda la interfaz del anotador
+        function renderUI() {
+            // Botones de modalidad
+            const btn15 = document.getElementById('mode-15');
+            const btn30 = document.getElementById('mode-30');
+            if (state.mode === 15) {
+                btn15.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gold-500 text-felt-950 transition-all';
+                btn30.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-200/70 transition-all';
+            } else {
+                btn30.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-gold-500 text-felt-950 transition-all';
+                btn15.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-200/70 transition-all';
+            }
+
+            // Victorias de sesión
+            document.getElementById('session-wins').textContent = `${state.wins[0]} - ${state.wins[1]}`;
+
+            // Equipos
+            for (let i = 0; i < 2; i++) {
+                document.getElementById(`team${i}-name`).textContent = state.names[i];
+                document.getElementById(`team${i}-score`).textContent = state.scores[i];
+
+                const badge = document.getElementById(`team${i}-badge`);
+                if (state.mode === 30) {
+                    if (state.scores[i] < 15) {
+                        badge.textContent = 'Malas';
+                        badge.className = 'inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-900/50 text-amber-300 border border-amber-500/30';
+                    } else {
+                        badge.textContent = 'Buenas';
+                        badge.className = 'inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-800/60 text-emerald-200 border border-emerald-400/40';
+                    }
+                } else {
+                    badge.textContent = `A 15`;
+                    badge.className = 'inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gold-500/20 text-gold-300 border border-gold-500/30';
+                }
+
+                renderMatches(i);
+            }
+        }
+
+        function changeScore(teamIdx, delta) {
+            const newScore = Math.max(0, Math.min(state.mode, state.scores[teamIdx] + delta));
+            if (newScore === state.scores[teamIdx]) return;
+
+            state.scores[teamIdx] = newScore;
+            saveState();
+            renderUI();
+
+            // Verificar ganador
+            if (newScore >= state.mode) {
+                state.wins[teamIdx] += 1;
+                saveState();
+                showWinnerModal(teamIdx);
+            }
+        }
+
+        function setGameMode(mode) {
+            if (state.mode === mode) return;
+            state.mode = mode;
+            state.scores = [0, 0];
+            saveState();
+            renderUI();
+        }
+
+        // Modales
+        function showWinnerModal(winnerIdx) {
+            document.getElementById('winner-name').textContent = state.names[winnerIdx];
+            document.getElementById('winner-score-summary').textContent = `${state.scores[0]} - ${state.scores[1]}`;
+            document.getElementById('winner-modal').classList.remove('hidden');
+            renderUI();
+        }
+
+        function startNewMatch() {
+            state.scores = [0, 0];
+            document.getElementById('winner-modal').classList.add('hidden');
+            saveState();
+            renderUI();
+        }
+
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+        function confirmResetMatch() {
+            state.scores = [0, 0];
+            saveState();
+            renderUI();
+            closeResetModal();
+        }
+
+        function editTeamName(teamIdx) {
+            editingTeamIndex = teamIdx;
+            const input = document.getElementById('team-name-input');
+            input.value = state.names[teamIdx];
+            document.getElementById('name-modal').classList.remove('hidden');
+            setTimeout(() => input.focus(), 100);
+        }
+        function closeNameModal() {
+            document.getElementById('name-modal').classList.add('hidden');
+        }
+        function saveTeamName() {
+            const val = document.getElementById('team-name-input').value.trim();
+            if (val && editingTeamIndex !== null) {
+                state.names[editingTeamIndex] = val;
+                saveState();
+                renderUI();
+            }
+            closeNameModal();
+        }
+
+        // Navegación de pestañas inferiores
+        function switchTab(tabName) {
+            ['anotador', 'jerarquia', 'reglas'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (t === tabName) {
+                    navBtn.classList.remove('text-emerald-200/50');
+                    navBtn.classList.add('text-gold-400');
+                } else {
+                    navBtn.classList.add('text-emerald-200/50');
+                    navBtn.classList.remove('text-gold-400');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function switchRulesSubtab(sub) {
+            const isCantos = sub === 'cantos';
+            document.getElementById('rules-cantos').classList.toggle('hidden', !isCantos);
+            document.getElementById('rules-dinamica').classList.toggle('hidden', isCantos);
+
+            const bCantos = document.getElementById('subtab-cantos');
+            const bDinamica = document.getElementById('subtab-dinamica');
+            if (isCantos) {
+                bCantos.className = 'py-2 rounded-lg text-xs font-semibold transition-all bg-gold-500 text-felt-950';
+                bDinamica.className = 'py-2 rounded-lg text-xs font-semibold transition-all text-emerald-200/80';
+            } else {
+                bDinamica.className = 'py-2 rounded-lg text-xs font-semibold transition-all bg-gold-500 text-felt-950';
+                bCantos.className = 'py-2 rounded-lg text-xs font-semibold transition-all text-emerald-200/80';
+            }
+        }
+
+        // Renderizar la jerarquía de cartas de la baraja española
+        function renderHierarchy() {
+            const cards = [
+                { rank: '1º', title: '1 de Espada', alias: 'Ancho de Espada', symbol: '⚔️', color: 'text-sky-300', badge: 'bg-sky-950/60 border-sky-400/30' },
+                { rank: '2º', title: '1 de Basto', alias: 'Ancho de Basto', symbol: '♣️', color: 'text-emerald-400', badge: 'bg-emerald-950/60 border-emerald-400/30' },
+                { rank: '3º', title: '7 de Espada', alias: 'El siete bravo', symbol: '⚔️', color: 'text-sky-300', badge: 'bg-sky-950/60 border-sky-400/30' },
+                { rank: '4º', title: '7 de Oro', alias: 'Siete de oro', symbol: '🟡', color: 'text-amber-300', badge: 'bg-amber-950/60 border-amber-400/30' },
+                { rank: '5º', title: 'Los 3', alias: 'Todos los palos', symbol: '3', color: 'text-gold-300', badge: 'bg-felt-950 border-gold-500/20' },
+                { rank: '6º', title: 'Los 2', alias: 'Todos los palos', symbol: '2', color: 'text-gold-300', badge: 'bg-felt-950 border-gold-500/20' },
+                { rank: '7º', title: '1 de Copa y 1 de Oro', alias: 'Anchos falsos', symbol: '1', color: 'text-red-300', badge: 'bg-felt-950 border-white/10' },
+                { rank: '8º', title: 'Los 12', alias: 'Reyes', symbol: '12', color: 'text-emerald-200', badge: 'bg-felt-950 border-white/10' },
+                { rank: '9º', title: 'Los 11', alias: 'Caballos', symbol: '11', color: 'text-emerald-200', badge: 'bg-felt-950 border-white/10' },
+                { rank: '10º', title: 'Los 10', alias: 'Sotas', symbol: '10', color: 'text-emerald-200', badge: 'bg-felt-950 border-white/10' },
+                { rank: '11º', title: '7 de Copa y 7 de Basto', alias: 'Sietes falsos', symbol: '7', color: 'text-emerald-200/80', badge: 'bg-felt-950 border-white/10' },
+                { rank: '12º', title: 'Los 6', alias: 'Todos los palos', symbol: '6', color: 'text-emerald-200/70', badge: 'bg-felt-950 border-white/10' },
+                { rank: '13º', title: 'Los 5', alias: 'Todos los palos', symbol: '5', color: 'text-emerald-200/70', badge: 'bg-felt-950 border-white/10' },
+                { rank: '14º', title: 'Los 4', alias: 'Los más bajos', symbol: '4', color: 'text-emerald-200/60', badge: 'bg-felt-950 border-white/10' },
+            ];
+
+            const container = document.getElementById('hierarchy-list');
+            container.innerHTML = cards.map(c => `
+                <div class="card-panel rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 text-xs font-extrabold text-gold-400">${c.rank}</span>
+                        <div class="w-9 h-12 rounded-lg border ${c.badge} flex items-center justify-center font-serif font-bold text-sm ${c.color} shadow-inner">
+                            ${c.symbol}
+                        </div>
+                        <div>
+                            <div class="font-bold text-sm text-white">${c.title}</div>
+                            <div class="text-[11px] text-emerald-200/60">${c.alias}</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Inicialización
+        window.onload = () => {
+            lucide.createIcons();
+            loadState();
+            renderUI();
+            renderHierarchy();
+        };
+    </script>
+</body>
+</html>
